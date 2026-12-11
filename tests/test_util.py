@@ -1,6 +1,7 @@
 """Utility functions test cases."""
 
 import os
+import stat
 import textwrap
 from datetime import date, datetime
 from unittest.mock import patch
@@ -424,7 +425,7 @@ class TestSaveConfig(object):
             open_().__enter__.return_value = config_file
             save_config(config)
 
-        os.makedirs.assert_called_with(os.path.dirname(CONFIG_FILE))
+        os.makedirs.assert_called_with(os.path.dirname(CONFIG_FILE), mode=0o700, exist_ok=True)
 
     def test_save_config_file_written(self):
         """Configuration written to a file."""
@@ -491,6 +492,36 @@ class TestSaveConfig(object):
         assert "proxy =" not in written
         assert "psychic_cache_dir =" not in written
         assert "api_key = <api_key>" in written
+
+    @pytest.mark.skipif(os.name == "nt", reason="POSIX file modes are not enforced on Windows")
+    def test_save_config_new_file_is_owner_only(self, tmp_path):
+        """New config directory and file are private to the owner."""
+        config_dir = tmp_path / ".config" / "greynoise"
+        config_path = config_dir / "config"
+
+        with patch("greynoise.util.CONFIG_FILE", str(config_path)):
+            save_config({"api_key": "<api_key>"})
+
+        assert stat.S_IMODE(os.stat(config_dir).st_mode) == 0o700
+        assert stat.S_IMODE(os.stat(config_path).st_mode) == 0o600
+        assert "api_key = <api_key>" in config_path.read_text()
+
+    @pytest.mark.skipif(os.name == "nt", reason="POSIX file modes are not enforced on Windows")
+    def test_save_config_tightens_existing_permissive_file(self, tmp_path):
+        """A pre-existing 0640 config is tightened to 0600 and still updated."""
+        config_dir = tmp_path / "greynoise"
+        config_dir.mkdir(mode=0o700)
+        config_path = config_dir / "config"
+        config_path.write_text("[greynoise]\napi_key = old-key\n")
+        os.chmod(config_path, 0o640)
+
+        with patch("greynoise.util.CONFIG_FILE", str(config_path)):
+            save_config({"api_key": "new-key"})
+
+        assert stat.S_IMODE(os.stat(config_path).st_mode) == 0o600
+        written = config_path.read_text()
+        assert "api_key = new-key" in written
+        assert "old-key" not in written
 
 
 class TestValidateIP(object):

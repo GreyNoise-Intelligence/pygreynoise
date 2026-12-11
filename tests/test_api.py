@@ -1495,8 +1495,8 @@ class _BrokenStream(io.BytesIO):
 FILE_ENDPOINTS = [
     pytest.param(
         lambda c, output, **kw: c.callback_file(output, **kw),
-        "https://api.greynoise.io/v3/files/callback",
-        {"days": 7, "format": "csv", "profile": "ngsiem"},
+        "https://api.greynoise.io/v3/files/gnql",
+        {"query": "last_seen:7d", "source": "callback", "format": "csv", "profile": "ngsiem-callback"},
         id="callback",
     ),
     pytest.param(
@@ -1630,7 +1630,7 @@ class TestCallbackFileMetadata:
         body = {
             "format": "csv",
             "profile": "ngsiem",
-            "days": 3,
+            "query": "last_seen:3d is_stage2:true",
             "generated_at": "2026-10-29T10:00:00Z",
             "size_bytes": 1024,
             "row_count": 12,
@@ -1642,12 +1642,19 @@ class TestCallbackFileMetadata:
         }
         client._file_session.get = Mock(return_value=_file_response(200, json.dumps(body).encode(), headers))
 
-        result = client.callback_file_metadata(days=3, integration="crowdstrike-ngsiem/3.1.0")
+        result = client.callback_file_metadata(
+            query="last_seen:3d is_stage2:true", integration="crowdstrike-ngsiem/3.1.0"
+        )
 
         assert result == FileResult(status="ok", generated_at="2026-10-29T10:00:00Z", row_count=12)
         args, kwargs = client._file_session.get.call_args
-        assert args == ("https://api.greynoise.io/v3/files/callback/metadata",)
-        assert kwargs["params"] == {"days": 3, "format": "csv", "profile": "ngsiem"}
+        assert args == ("https://api.greynoise.io/v3/files/gnql/metadata",)
+        assert kwargs["params"] == {
+            "query": "last_seen:3d is_stage2:true",
+            "source": "callback",
+            "format": "csv",
+            "profile": "ngsiem-callback",
+        }
         assert kwargs["headers"]["X-GreyNoise-Integration"] == "crowdstrike-ngsiem/3.1.0"
 
     def test_building(self, client):
@@ -1767,9 +1774,9 @@ class TestFileParams:
     @pytest.mark.parametrize(
         "request_file, kwargs, expected_profile",
         [
-            (lambda c, **kw: c.callback_file(io.BytesIO(), **kw), {}, "ngsiem"),
+            (lambda c, **kw: c.callback_file(io.BytesIO(), **kw), {}, "ngsiem-callback"),
             (lambda c, **kw: c.callback_file(io.BytesIO(), **kw), {"profile": "anomali"}, "anomali"),
-            (lambda c, **kw: c.callback_file_metadata(**kw), {}, "ngsiem"),
+            (lambda c, **kw: c.callback_file_metadata(**kw), {}, "ngsiem-callback"),
             (lambda c, **kw: c.callback_file_metadata(**kw), {"profile": "anomali@2"}, "anomali@2"),
         ],
         ids=["file-default", "file-profile", "metadata-default", "metadata-versioned-profile"],
@@ -1780,7 +1787,12 @@ class TestFileParams:
         request_file(client, integration="anomali-threatstream/1.0", **kwargs)
 
         call_kwargs = client._file_session.get.call_args[1]
-        assert call_kwargs["params"] == {"days": 7, "format": "csv", "profile": expected_profile}
+        assert call_kwargs["params"] == {
+            "query": "last_seen:7d",
+            "source": "callback",
+            "format": "csv",
+            "profile": expected_profile,
+        }
         assert call_kwargs["headers"]["X-GreyNoise-Integration"] == "anomali-threatstream/1.0"
 
     @pytest.mark.parametrize(
@@ -1788,11 +1800,21 @@ class TestFileParams:
         [
             (
                 lambda c: c.callback_file(io.BytesIO(), format="json"),
-                {"days": 7, "format": "json", "profile": "ngsiem"},
+                {
+                    "query": "last_seen:7d",
+                    "source": "callback",
+                    "format": "json",
+                    "profile": "ngsiem-callback",
+                },
             ),
             (
                 lambda c: c.callback_file_metadata(format="json"),
-                {"days": 7, "format": "json", "profile": "ngsiem"},
+                {
+                    "query": "last_seen:7d",
+                    "source": "callback",
+                    "format": "json",
+                    "profile": "ngsiem-callback",
+                },
             ),
             (
                 lambda c: c.gnql_file("last_seen:1d", io.BytesIO(), format="json"),
@@ -1816,11 +1838,11 @@ class TestFileParams:
         client.config.proxy = "http://proxy:3128"
         client._file_session.get = Mock(return_value=_file_response(202))
 
-        client.callback_file(io.BytesIO(), days=3)
+        client.callback_file(io.BytesIO(), query="last_seen:3d is_stage2:true")
 
         kwargs = client._file_session.get.call_args[1]
         assert kwargs["proxies"] == {"http": "http://proxy:3128", "https": "http://proxy:3128"}
-        assert kwargs["params"]["days"] == 3
+        assert kwargs["params"]["query"] == "last_seen:3d is_stage2:true"
 
     def test_timeout(self, client):
         client._file_session.get = Mock(return_value=_file_response(202))
@@ -1837,14 +1859,14 @@ class _FileServer(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         _FileServer.hits.append(self.path)
-        if self.path.startswith("/v3/files/gnql"):
+        if self.path.startswith("/v3/files/gnql") and "source=callback" not in self.path:
             body = gzip.compress(b"source.ip\r\n198.51.100.42\r\n")
             self.send_response(200)
             self.send_header("Content-Encoding", "gzip")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
-        elif self.path.startswith("/v3/files/callback") and "days=1" in self.path:
+        elif "source=callback" in self.path and "last_seen%3A1d" in self.path:
             self.send_response(200)
             self.send_header("Content-Length", "1000")
             self.end_headers()
@@ -1889,7 +1911,7 @@ class TestFilesOverHTTP:
         output = tmp_path / "feed.csv"
 
         with pytest.raises(RequestFailure):
-            file_server_client.callback_file(str(output), days=1)
+            file_server_client.callback_file(str(output), query="last_seen:1d")
 
         assert list(tmp_path.iterdir()) == []
 

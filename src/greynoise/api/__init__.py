@@ -34,6 +34,8 @@ from greynoise.util import (
 
 LOGGER = logging.getLogger(__name__)
 
+DEFAULT_CALLBACK_FILE_QUERY = "last_seen:7d"
+
 #: Dataset scopes queried when ``workspace_labels`` is omitted.
 DEFAULT_WORKSPACE_LABELS = "greynoise,community"
 
@@ -421,8 +423,6 @@ class GreyNoise(BaseAPIClient):
     EP_FEED_CONSUMERS = "v3/feeds/{feed_id}/consumers"
     EP_FEED_CONSUMER = "v3/feeds/{feed_id}/consumers/{consumer}"
     EP_FEED_CONSUMER_RESET = "v3/feeds/{feed_id}/consumers/{consumer}/reset"
-    EP_FILES_CALLBACK = "v3/files/callback"
-    EP_FILES_CALLBACK_METADATA = "v3/files/callback/metadata"
     EP_FILES_GNQL = "v3/files/gnql"
     EP_FILES_GNQL_METADATA = "v3/files/gnql/metadata"
     EP_NOT_IMPLEMENTED = "v2/request/{subcommand}"
@@ -1983,13 +1983,13 @@ class GreyNoise(BaseAPIClient):
         self,
         output,
         *,
-        days: int = 7,
+        query: str = DEFAULT_CALLBACK_FILE_QUERY,
         format: str = "csv",
-        profile: str = "ngsiem",
+        profile: str = "ngsiem-callback",
         integration: Optional[str] = None,
         timeout: Union[float, Tuple[float, float], None] = None,
     ) -> FileResult:
-        """Download the pre-built callback IP file (``GET /v3/files/callback``)
+        """Download the pre-built callback IP file (``GET /v3/files/gnql`` with ``source=callback``)
         in ``format`` and the layout of the feed profile ``profile``.
 
         The body is streamed to ``output``, a file path or a binary file object.
@@ -1998,10 +1998,10 @@ class GreyNoise(BaseAPIClient):
         fails mid-stream.
 
         :param output: Path or binary file object to write the file to.
-        :param days: Lookback window in days, 1 to 7.
+        :param query: GNQL query the file is built from (default: ``last_seen:7d``).
         :param format: File format to request (default: ``csv``).
         :param profile: Feed profile that sets the file's layout, as ``<id>`` for its
-            latest version or ``<id>@<version>`` (default: ``ngsiem``). Each profile is
+            latest version or ``<id>@<version>`` (default: ``ngsiem-callback``). Each profile is
             a separate subscription.
         :param integration: Integration name and version, e.g. ``crowdstrike-ngsiem/3.1.0``,
             sent as ``X-GreyNoise-Integration``.
@@ -2011,20 +2011,20 @@ class GreyNoise(BaseAPIClient):
         :raises RateLimitError: On HTTP 429.
         :raises RequestFailure: On any other error response or connection failure.
         """
-        params = {"days": days, "format": format, "profile": profile}
-        return self._files_request(self.EP_FILES_CALLBACK, params, output, integration, timeout)
+        params = _callback_file_params(query, format, profile)
+        return self._files_request(self.EP_FILES_GNQL, params, output, integration, timeout)
 
     def callback_file_metadata(
         self,
         *,
-        days: int = 7,
+        query: str = DEFAULT_CALLBACK_FILE_QUERY,
         format: str = "csv",
-        profile: str = "ngsiem",
+        profile: str = "ngsiem-callback",
         integration: Optional[str] = None,
         timeout: Union[float, Tuple[float, float], None] = None,
     ) -> FileResult:
         """Describe the file :meth:`callback_file` would serve, without downloading it
-        (``GET /v3/files/callback/metadata``).
+        (``GET /v3/files/gnql/metadata`` with ``source=callback``).
 
         Takes the same parameters as :meth:`callback_file` and returns ``status``
         ``ok`` or ``provisioning``, with ``generated_at`` and ``row_count``.
@@ -2032,8 +2032,8 @@ class GreyNoise(BaseAPIClient):
         :raises RateLimitError: On HTTP 429.
         :raises RequestFailure: On any other error response or connection failure.
         """
-        params = {"days": days, "format": format, "profile": profile}
-        return self._files_request(self.EP_FILES_CALLBACK_METADATA, params, None, integration, timeout)
+        params = _callback_file_params(query, format, profile)
+        return self._files_request(self.EP_FILES_GNQL_METADATA, params, None, integration, timeout)
 
     def gnql_file(
         self,
@@ -2158,6 +2158,16 @@ def _gnql_file_params(query, limit, format, profile) -> Dict[str, Any]:
     if limit is not None:
         params["limit"] = limit
     return params
+
+
+def _callback_file_params(query, format, profile) -> Dict[str, Any]:
+    """Callback files are served by the GNQL file endpoints, selected with ``source=callback``."""
+    return {
+        "query": query or DEFAULT_CALLBACK_FILE_QUERY,
+        "source": "callback",
+        "format": format,
+        "profile": profile,
+    }
 
 
 def _header_bool(value: Optional[str]) -> Optional[bool]:

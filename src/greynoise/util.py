@@ -9,6 +9,9 @@ from importlib import resources
 from ipaddress import IPv6Address, ip_address
 
 CONFIG_FILE = os.path.expanduser(os.path.join("~", ".config", "greynoise", "config"))
+# Owner-only permissions: the config file contains the API key.
+CONFIG_DIR_MODE = 0o700
+CONFIG_FILE_MODE = 0o600
 LOGGER = logging.getLogger(__name__)
 
 DEFAULT_CONFIG = {
@@ -82,7 +85,6 @@ def load_config():
 
     if "GREYNOISE_API_KEY" in os.environ:
         api_key = os.environ["GREYNOISE_API_KEY"]
-        LOGGER.debug("API key found in environment variable: %s", api_key)
         # Environment variable takes precedence over configuration file content
         config_parser.set("greynoise", "api_key", api_key)
 
@@ -212,8 +214,9 @@ def save_config(config):
     """
     config_parser = configparser.ConfigParser()
     config_dir = os.path.dirname(CONFIG_FILE)
-    if not os.path.isdir(config_dir):
-        os.makedirs(config_dir)
+    # The config holds an API key, so keep the directory private to the current user.
+    # ``mode`` is only applied to directories created here, not to existing ones.
+    os.makedirs(config_dir, mode=CONFIG_DIR_MODE, exist_ok=True)
 
     if os.path.isfile(CONFIG_FILE):
         config_parser.read(CONFIG_FILE)
@@ -266,7 +269,11 @@ def save_config(config):
 
     _omit_empty_optional_config_options(config_parser)
 
-    with open(CONFIG_FILE, "w") as config_file:
+    # Create the file owner-only and tighten it before writing, so an existing
+    # world-readable file never holds the API key while readable by others.
+    fd = os.open(CONFIG_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, CONFIG_FILE_MODE)
+    os.chmod(CONFIG_FILE, CONFIG_FILE_MODE)
+    with open(fd, "w") as config_file:
         config_parser.write(config_file)
 
 

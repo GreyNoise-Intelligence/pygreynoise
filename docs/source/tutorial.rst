@@ -792,10 +792,10 @@ a binary file object, and return a ``FileResult``. A path is written to a tempor
 and moved into place only when the status is ``ok``, so a failed download leaves an
 existing file in place.
 
-``callback_file`` downloads the callback IP file. ``days`` is the lookback window, from
-1 to 7, and defaults to 7. Callback files do not report ``truncated``::
+``callback_file`` downloads the callback IP file. ``query`` is the GNQL query the file is
+built from, and defaults to ``last_seen:7d``. Callback files do not report ``truncated``::
 
-    >>> api_client.callback_file('callback.csv', days=7)
+    >>> api_client.callback_file('callback.csv', query='last_seen:1d is_stage2:true')
     FileResult(status='ok', generated_at='2026-10-29T10:00:00Z', row_count=100000, total_count=None, truncated=None, feed_status=None, retry_after=None)
 
 ``gnql_file`` downloads the file for a GNQL query::
