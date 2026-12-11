@@ -15,6 +15,12 @@ Version `3.2.2`_
   * `greynoise setup` creates the config directory with mode `0700` and the config file with mode `0600`, and tightens an existing config file to `0600`, since it stores the API key
   * The API key from `GREYNOISE_API_KEY` is no longer written to debug logs
 
+* Dependencies:
+
+  * Runtime dependencies are declared only in `pyproject.toml`; `requirements/common.txt` has been removed
+  * Runtime dependencies use minimum versions without per-Python-version pins, so installers select the newest release compatible with each Python version
+  * Lowered minimum versions of runtime dependencies on Python 3.10 and newer, so applications are not forced onto the latest releases
+
 Version `3.2.1`_
 ================
 **Date**: November 17, 2026
