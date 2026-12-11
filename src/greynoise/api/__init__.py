@@ -1985,7 +1985,7 @@ class GreyNoise(BaseAPIClient):
         *,
         query: str = DEFAULT_CALLBACK_FILE_QUERY,
         format: str = "csv",
-        profile: str = "ngsiem",
+        profile: str = "ngsiem-callback",
         integration: Optional[str] = None,
         timeout: Union[float, Tuple[float, float], None] = None,
     ) -> FileResult:
@@ -2001,7 +2001,7 @@ class GreyNoise(BaseAPIClient):
         :param query: GNQL query the file is built from (default: ``last_seen:7d``).
         :param format: File format to request (default: ``csv``).
         :param profile: Feed profile that sets the file's layout, as ``<id>`` for its
-            latest version or ``<id>@<version>`` (default: ``ngsiem``). Each profile is
+            latest version or ``<id>@<version>`` (default: ``ngsiem-callback``). Each profile is
             a separate subscription.
         :param integration: Integration name and version, e.g. ``crowdstrike-ngsiem/3.1.0``,
             sent as ``X-GreyNoise-Integration``.
@@ -2019,7 +2019,7 @@ class GreyNoise(BaseAPIClient):
         *,
         query: str = DEFAULT_CALLBACK_FILE_QUERY,
         format: str = "csv",
-        profile: str = "ngsiem",
+        profile: str = "ngsiem-callback",
         integration: Optional[str] = None,
         timeout: Union[float, Tuple[float, float], None] = None,
     ) -> FileResult:

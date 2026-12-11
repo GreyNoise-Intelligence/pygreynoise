@@ -1496,7 +1496,7 @@ FILE_ENDPOINTS = [
     pytest.param(
         lambda c, output, **kw: c.callback_file(output, **kw),
         "https://api.greynoise.io/v3/files/gnql",
-        {"query": "last_seen:7d", "source": "callback", "format": "csv", "profile": "ngsiem"},
+        {"query": "last_seen:7d", "source": "callback", "format": "csv", "profile": "ngsiem-callback"},
         id="callback",
     ),
     pytest.param(
@@ -1653,7 +1653,7 @@ class TestCallbackFileMetadata:
             "query": "last_seen:3d is_stage2:true",
             "source": "callback",
             "format": "csv",
-            "profile": "ngsiem",
+            "profile": "ngsiem-callback",
         }
         assert kwargs["headers"]["X-GreyNoise-Integration"] == "crowdstrike-ngsiem/3.1.0"
 
@@ -1774,9 +1774,9 @@ class TestFileParams:
     @pytest.mark.parametrize(
         "request_file, kwargs, expected_profile",
         [
-            (lambda c, **kw: c.callback_file(io.BytesIO(), **kw), {}, "ngsiem"),
+            (lambda c, **kw: c.callback_file(io.BytesIO(), **kw), {}, "ngsiem-callback"),
             (lambda c, **kw: c.callback_file(io.BytesIO(), **kw), {"profile": "anomali"}, "anomali"),
-            (lambda c, **kw: c.callback_file_metadata(**kw), {}, "ngsiem"),
+            (lambda c, **kw: c.callback_file_metadata(**kw), {}, "ngsiem-callback"),
             (lambda c, **kw: c.callback_file_metadata(**kw), {"profile": "anomali@2"}, "anomali@2"),
         ],
         ids=["file-default", "file-profile", "metadata-default", "metadata-versioned-profile"],
@@ -1804,7 +1804,7 @@ class TestFileParams:
                     "query": "last_seen:7d",
                     "source": "callback",
                     "format": "json",
-                    "profile": "ngsiem",
+                    "profile": "ngsiem-callback",
                 },
             ),
             (
@@ -1813,7 +1813,7 @@ class TestFileParams:
                     "query": "last_seen:7d",
                     "source": "callback",
                     "format": "json",
-                    "profile": "ngsiem",
+                    "profile": "ngsiem-callback",
                 },
             ),
             (
