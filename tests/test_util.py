@@ -507,13 +507,13 @@ class TestSaveConfig(object):
         assert "api_key = <api_key>" in config_path.read_text()
 
     @pytest.mark.skipif(os.name == "nt", reason="POSIX file modes are not enforced on Windows")
-    def test_save_config_tightens_existing_world_readable_file(self, tmp_path):
-        """A pre-existing 0644 config is tightened to 0600 and still updated."""
+    def test_save_config_tightens_existing_permissive_file(self, tmp_path):
+        """A pre-existing 0640 config is tightened to 0600 and still updated."""
         config_dir = tmp_path / "greynoise"
-        config_dir.mkdir(mode=0o755)
+        config_dir.mkdir(mode=0o700)
         config_path = config_dir / "config"
         config_path.write_text("[greynoise]\napi_key = old-key\n")
-        os.chmod(config_path, 0o644)
+        os.chmod(config_path, 0o640)
 
         with patch("greynoise.util.CONFIG_FILE", str(config_path)):
             save_config({"api_key": "new-key"})
