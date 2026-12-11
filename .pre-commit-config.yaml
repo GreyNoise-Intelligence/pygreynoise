@@ -27,6 +27,13 @@ repos:
         language: system
         types:
           - python
+      - id: pytest
+        name: Unit tests (pytest)
+        entry: pytest
+        language: system
+        types:
+          - python
+        pass_filenames: false
   - repo: https://github.com/adrienverge/yamllint.git
     rev: v1.17.0
     hooks:
