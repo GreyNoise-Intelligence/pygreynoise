@@ -4,7 +4,7 @@ advbumpversion==1.2.0
 ipython==8.12.3;python_version=="3.8"
 ipython==8.18.1;python_version=="3.9"
 ipython==8.39.0;python_version=="3.10"
-ipython==9.17.1;python_version>="3.11"
+ipython==9.19.1;python_version>="3.11"
 tox==4.25.0;python_version=="3.8"
 tox==4.30.3;python_version=="3.9"
 tox==4.65.0;python_version=="3.10"
